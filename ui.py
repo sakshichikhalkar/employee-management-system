@@ -75,6 +75,24 @@ def get_department_by_id(dep_id):
 def update_department(dep_id, data):
     return http_session.put(f"{BASE_URL}/Department%20APIs/update_dep/{dep_id}", json=data)
 
+def checkin(data):
+    return http_session.post(f"{BASE_URL}/Attendance%20APIs/checkIN", json=data)
+
+def checkout(data):
+    return http_session.put(f"{BASE_URL}/Attendance%20APIs/CheckOUT", json=data)
+
+def get_today_attendance(employee_id):
+    return http_session.get(f"{BASE_URL}/Attendance%20APIs/today/attendance/{employee_id}")
+
+def get_attendance_history(employee_id):
+    return http_session.get(f"{BASE_URL}/Attendance%20APIs/get_attendance_history/{employee_id}")
+
+def get_attendance_by_date_range(employee_id, start_date, end_date):
+    return http_session.get(
+        f"{BASE_URL}/Attendance%20APIs/get_attendance_by_date_range/{employee_id}",
+        params={"start_date": start_date, "end_date": end_date}
+    )
+
 
 # ─────────────────────────────────────────────
 # PAGES
@@ -374,7 +392,7 @@ def show_employee():
 
         with col2:
            st.warning(f"Are you sure you want to delete **{selected}**?")
-           if st.button("🗑️ Delete Employee", use_container_width=True):
+           if st.button("Delete Employee", use_container_width=True):
             res = delete_employee(emp_options[selected])
             result = res.json()
             if result["status"] == "success":
@@ -513,13 +531,145 @@ def show_department():
 
 
 def show_attendance():
-    st.title("Attendance")
-    st.info("Attendance management coming soon")
+    def show_attendance():
+     st.title("Attendance")
 
+    if "att_action" not in st.session_state:
+        st.session_state.att_action = "Today's Attendance"
 
-def show_user():
-    st.title("User")
-    st.info("User management coming soon")
+    col1, col2, col3, col4 = st.columns(4)
+
+    with col1:
+        if st.button("Today's Attendance", use_container_width=True, key="att_today"):
+            st.session_state.att_action = "Today's Attendance"
+    with col2:
+        if st.button("Check In", use_container_width=True, key="att_checkin"):
+            st.session_state.att_action = "Check In"
+    with col3:
+        if st.button("Check Out", use_container_width=True, key="att_checkout"):
+            st.session_state.att_action = "Check Out"
+    with col4:
+        if st.button("History", use_container_width=True, key="att_history"):
+            st.session_state.att_action = "History"
+
+    st.divider()
+
+    # ── Today's Attendance ──
+    if st.session_state.att_action == "Today's Attendance":
+        st.subheader("Today's Attendance")
+
+        emp_response = get_all_employees()
+        emp_data = emp_response.json()
+        employees_list = emp_data["data"]["data"]
+        emp_options = {str(emp['id']): emp["id"] for emp in employees_list}
+        selected = st.selectbox("Select Employee ID", list(emp_options.keys()), key="today_emp_select")
+
+        if st.button("Get Attendance"):
+            response = get_today_attendance(emp_options[selected])
+            result = response.json()
+            if result["status"] == "success":
+                st.dataframe([result["data"]])
+            else:
+                st.error(result["msg"])
+
+    # ── Check In ──
+    elif st.session_state.att_action == "Check In":
+        st.subheader("Check In")
+
+        col1, col2, col3 = st.columns([1, 2, 1])
+        with col2:
+            emp_response = get_all_employees()
+            emp_data = emp_response.json()
+            employees_list = emp_data["data"]["data"]
+            emp_options = {str(emp['id']): emp["id"] for emp in employees_list}
+
+            with st.form("checkin_form"):
+                selected = st.selectbox("Select Employee ID", list(emp_options.keys()), key="checkin_emp_select")
+                submit = st.form_submit_button("Check In", use_container_width=True)
+
+            if submit:
+                response = checkin({"employee_id": emp_options[selected]})
+                result = response.json()
+                if result["status"] == "success":
+                    st.success("Checked in successfully!")
+                    import time
+                    time.sleep(1)
+                    st.rerun()
+                else:
+                    st.error(result["msg"])
+
+    # ── Check Out ──
+    elif st.session_state.att_action == "Check Out":
+        st.subheader("Check Out")
+
+        col1, col2, col3 = st.columns([1, 2, 1])
+        with col2:
+            emp_response = get_all_employees()
+            emp_data = emp_response.json()
+            employees_list = emp_data["data"]["data"]
+            emp_options = {str(emp['id']): emp["id"] for emp in employees_list}
+
+            with st.form("checkout_form"):
+                selected = st.selectbox("Select Employee ID", list(emp_options.keys()), key="checkout_emp_select")
+                submit = st.form_submit_button("Check Out", use_container_width=True)
+
+            if submit:
+                response = checkout({"employee_id": emp_options[selected]})
+                result = response.json()
+                if result["status"] == "success":
+                    st.success("Checked out successfully!")
+                    import time
+                    time.sleep(1)
+                    st.rerun()
+                else:
+                    st.error(result["msg"])
+
+    # ── History ──
+    elif st.session_state.att_action == "History":
+        st.subheader("Attendance History")
+
+        search_type = st.selectbox(
+            "Search By",
+            ["Employee History", "Date Range"],
+            key="history_search_type"
+        )
+
+        emp_response = get_all_employees()
+        emp_data = emp_response.json()
+        employees_list = emp_data["data"]["data"]
+        emp_options = {str(emp['id']): emp["id"] for emp in employees_list}
+
+        if search_type == "Employee History":
+            selected = st.selectbox("Select Employee ID", list(emp_options.keys()), key="history_emp_select")
+
+            if st.button("Get History"):
+                response = get_attendance_history(emp_options[selected])
+                result = response.json()
+                if result["status"] == "success":
+                    st.dataframe(result["data"]["data"], use_container_width=True)
+                else:
+                    st.error(result["msg"])
+
+        elif search_type == "Date Range":
+            selected = st.selectbox("Select Employee ID", list(emp_options.keys()), key="daterange_emp_select")
+
+            col1, col2 = st.columns(2)
+            with col1:
+                start_date = st.date_input("Start Date")
+            with col2:
+                end_date = st.date_input("End Date")
+
+            if st.button("Get Attendance"):
+                response = get_attendance_by_date_range(
+                    emp_options[selected],
+                    str(start_date),
+                    str(end_date)
+                )
+                result = response.json()
+                if result["status"] == "success":
+                    st.dataframe(result["data"]["data"], use_container_width=True)
+                else:
+                    st.error(result["msg"])
 
 
 # ─────────────────────────────────────────────
@@ -541,10 +691,10 @@ if st.session_state.page != "Login":
         # Page navigation
         page = st.selectbox(
             "Navigate",
-            ["Dashboard", "Employee", "Department", "Attendance", "User"],
-            index=["Dashboard", "Employee", "Department", "Attendance", "User"].index(
+            ["Dashboard", "Employee", "Department", "Attendance"],
+            index=["Dashboard", "Employee", "Department", "Attendance"].index(
                 st.session_state.page if st.session_state.page in
-                ["Dashboard", "Employee", "Department", "Attendance", "User"] else "Dashboard"
+                ["Dashboard", "Employee", "Department", "Attendance"] else "Dashboard"
             )
         )
 
@@ -592,5 +742,3 @@ elif st.session_state.page == "Department":
 elif st.session_state.page == "Attendance":
     show_attendance()
 
-elif st.session_state.page == "User":
-    show_user()
