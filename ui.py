@@ -139,6 +139,12 @@ def show_login():
 def show_dashboard():
     st.title("Dashboard")
 
+    from datetime import date
+    today = date.today().strftime("%A, %B %d, %Y")
+    st.markdown(f"Welcome back, **{st.session_state.user}**!")
+    st.markdown(f"Today is {today}")
+    st.divider()
+
     emp_response = get_all_employees()
     dep_response = get_all_departments()
     att_response = get_today_all_attendance()
@@ -167,18 +173,51 @@ def show_dashboard():
 
         st.divider()
 
-        st.subheader("Today's Attendance")
-
         import plotly.graph_objects as go
 
-        fig = go.Figure(data=[go.Pie(
-            labels=["Checked In", "Checked Out", "Absent"],
-            values=[checked_in, checked_out, absent],
-            hole=0.4
-        )])
+        chart_col1, chart_col2 = st.columns(2)
 
-        fig.update_layout(showlegend=True, height=400)
-        st.plotly_chart(fig, width='stretch')
+        with chart_col1:
+            st.markdown("### Today's Attendance")
+            fig = go.Figure(data=[go.Pie(
+                labels=["Checked In", "Checked Out", "Absent"],
+                values=[checked_in, checked_out, absent],
+                hole=0.4
+            )])
+            fig.update_layout(showlegend=True, height=400,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(fig, use_container_width=True, key="att_pie_chart")
+
+        with chart_col2:
+            st.markdown("### Department wise Employees")
+            dep_data_list = dep_data["data"]
+            dep_names = []
+            dep_counts = []
+
+            for dep in dep_data_list:
+                emp_res = get_employees_by_department(dep["id"])
+                emp_res_data = emp_res.json()
+                if emp_res_data["status"] == "success":
+                    dep_names.append(dep["name"])
+                    dep_counts.append(emp_res_data["data"]["total"])
+                else:
+                    dep_names.append(dep["name"])
+                    dep_counts.append(0)
+
+            fig2 = go.Figure(data=[go.Pie(
+                labels=dep_names,
+                values=dep_counts,
+                hole=0.4,
+                marker=dict(colors=["#6C63FF", "#00C49F", "#FF6B6B", "#FFB347", "#4FC3F7"])
+            )])
+            fig2.update_layout(
+                showlegend=True,
+                height=400,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+            )
+            st.plotly_chart(fig2, use_container_width=True, key="department_chart")
 
     except Exception as e:
         st.error(f"Failed to load dashboard: {e}")
